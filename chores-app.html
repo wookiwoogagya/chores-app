@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>우리집 살림 로그</title>
+<style>
+  :root{
+    --bg:#EEF1EC;
+    --surface:#FFFFFF;
+    --ink:#26332F;
+    --ink-soft:#5C6B64;
+    --ink-faint:#8B968F;
+    --line:#DCE3D9;
+    --accent:#3E7C74;
+    --accent-soft:#E4EEE9;
+    --warn:#C98A2C;
+    --warn-soft:#F7ECD9;
+    --danger:#B5482F;
+    --danger-soft:#F6E4DE;
+    --radius:14px;
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Malgun Gothic",sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--ink);padding:28px 20px 80px;}
+  .wrap{max-width:920px;margin:0 auto;}
+
+  .header{
+    display:flex;justify-content:space-between;align-items:flex-end;gap:16px;
+    border-bottom:2px dashed var(--line);padding-bottom:18px;margin-bottom:22px;
+  }
+  .header h1{font-size:24px;letter-spacing:-0.02em;margin:0 0 4px;}
+  .header p{margin:0;color:var(--ink-soft);font-size:13px;}
+  .today-pill{
+    font-size:12px;color:var(--ink-soft);background:var(--surface);
+    border:1px solid var(--line);border-radius:999px;padding:6px 14px;white-space:nowrap;
+  }
+
+  /* ===== daily strip ===== */
+  /* ===== today summary ===== */
+  .today-summary{
+    background:var(--accent-soft);border:1px solid var(--accent);border-radius:var(--radius);
+    padding:14px 16px;margin-bottom:22px;
+  }
+  .today-summary-title{font-size:14px;font-weight:700;color:var(--accent);margin-bottom:8px;}
+  .today-summary-list{margin:0;padding-left:20px;font-size:12.5px;color:var(--ink);}
+  .today-summary-list li{margin-bottom:3px;}
+  .today-summary-empty{
+    background:var(--surface);border:1px dashed var(--line);border-radius:var(--radius);
+    padding:12px 16px;font-size:12.5px;color:var(--ink-faint);margin-bottom:22px;
+  }
+
+  /* ===== done-today highlight ===== */
+  .card.done-today{border-color:var(--accent);box-shadow:inset 0 0 0 2px var(--accent-soft);}
+  .daily-card.done-today-badge::before{
+    content:'✓';position:absolute;top:6px;left:8px;
+    color:var(--accent);font-weight:800;font-size:12px;
+  }
+
+  .daily-block{margin-bottom:28px;}
+  .block-title{font-size:14px;font-weight:700;margin-bottom:10px;display:flex;align-items:center;gap:6px;}
+  .daily-grid{
+    display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;
+  }
+  .daily-card{
+    background:var(--surface);border:1px solid var(--line);border-radius:12px;
+    padding:12px;text-align:center;position:relative;
+    transition:background .15s,border-color .15s;
+  }
+  .daily-card:hover{border-color:var(--accent);}
+  .daily-card .ic{font-size:20px;display:block;margin-bottom:4px;}
+  .daily-card .nm{font-size:12.5px;font-weight:600;display:block;margin-bottom:4px;}
+  .daily-card .st{font-size:10.5px;color:var(--ink-faint);}
+  .daily-card.ok{background:var(--accent-soft);border-color:var(--accent);}
+  .daily-card.ok .st{color:var(--accent);font-weight:600;}
+  .daily-card.warn{background:var(--warn-soft);border-color:var(--warn);}
+  .daily-card.warn .st{color:var(--warn);font-weight:600;}
+  .daily-card.danger{background:var(--danger-soft);border-color:var(--danger);}
+  .daily-card.danger .st{color:var(--danger);font-weight:600;}
+
+  /* ===== urgent ===== */
+  .urgent{margin-bottom:30px;}
+  .urgent-empty{
+    background:var(--accent-soft);border:1px dashed var(--accent);border-radius:var(--radius);
+    padding:14px 16px;font-size:13.5px;color:var(--accent);
+  }
+
+  /* ===== sections ===== */
+  .section{margin-bottom:32px;}
+  .section-head{display:flex;align-items:baseline;gap:8px;margin-bottom:12px;}
+  .section-head h2{font-size:15.5px;margin:0;}
+  .section-head .count{font-size:11.5px;color:var(--ink-faint);}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;}
+
+  .card{
+    background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+    padding:14px;display:flex;gap:12px;align-items:center;position:relative;
+  }
+  .corner-delete{
+    position:absolute;top:6px;right:8px;
+    background:transparent;border:none;
+    font-size:12px;color:var(--ink-faint);
+    cursor:pointer;padding:4px;line-height:1;
+  }
+  .corner-delete:hover{color:var(--danger);}
+  .card.danger{border-color:var(--danger);background:var(--danger-soft);}
+  .card.warn{border-color:var(--warn);background:var(--warn-soft);}
+  .card.today{border-color:var(--accent);}
+
+  .ring{width:48px;height:48px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;position:relative;}
+  .ring .stitch{position:absolute;inset:0;border-radius:50%;border:2px dashed currentColor;opacity:0.55;}
+  .ring .fill{position:absolute;inset:4px;border-radius:50%;background:var(--accent-soft);display:flex;align-items:center;justify-content:center;font-size:15px;}
+
+  .card-body{flex:1;min-width:0;}
+  .card-name{font-size:14px;font-weight:600;margin:0 0 2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .card-meta{font-size:11px;color:var(--ink-soft);margin:0 0 8px;}
+  .dday{font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;}
+  .card.danger .dday{color:var(--danger);}
+  .card.warn .dday{color:var(--warn);}
+  .card.today .dday{color:var(--accent);}
+  .card:not(.danger):not(.warn):not(.today) .dday{color:var(--ink-faint);}
+
+  .card-actions{display:flex;gap:6px;margin-top:8px;}
+  .btn{border:none;border-radius:8px;font-size:11px;padding:6px 10px;cursor:pointer;font-weight:600;}
+  .btn-done{background:var(--ink);color:#fff;}
+  .btn-done:hover{opacity:0.85;}
+  .btn-icon{background:transparent;color:var(--ink-faint);padding:6px 7px;font-size:11px;}
+  .btn-icon:hover{color:var(--ink);}
+  .edit-row{display:flex;gap:6px;align-items:center;margin-top:6px;}
+  .edit-row input{width:48px;font-size:11px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;}
+  .edit-row span{font-size:10.5px;color:var(--ink-soft);}
+
+  .add-form{
+    background:var(--surface);border:1px dashed var(--line);border-radius:var(--radius);
+    padding:14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;
+  }
+  .add-form input[type=text]{flex:1;min-width:140px;padding:9px 10px;border:1px solid var(--line);border-radius:8px;font-size:13px;}
+  .add-form select, .add-form input[type=number]{padding:9px 10px;border:1px solid var(--line);border-radius:8px;font-size:13px;}
+  .add-form input[type=number]{width:70px;}
+  .add-form button{background:var(--accent);color:#fff;border:none;border-radius:8px;padding:9px 16px;font-size:13px;font-weight:600;cursor:pointer;}
+  .add-form button:hover{opacity:0.9;}
+
+  .footnote{text-align:center;color:var(--ink-faint);font-size:11px;margin-top:32px;}
+  @media(max-width:480px){.header{flex-direction:column;align-items:flex-start;}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <div>
+      <h1>🧺 우리집 살림 로그</h1>
+      <p>매일 하는 것부터 가전 케어까지 한눈에</p>
+    </div>
+    <div class="today-pill" id="todayPill"></div>
+  </div>
+
+  <div id="syncBanner" style="margin-bottom:22px;background:var(--surface);border:1px dashed var(--line);border-radius:14px;padding:14px 16px;font-size:12.5px;"></div>
+
+  <div id="todaySummary"></div>
+
+  <div class="daily-block">
+    <div class="block-title">✅ 매일 하는 것</div>
+    <div class="daily-grid" id="dailyGrid"></div>
+  </div>
+
+  <div class="urgent">
+    <div class="block-title">🚨 지금 급한 것</div>
+    <div id="urgentList"></div>
+  </div>
+
+  <div id="sections"></div>
+
+  <div class="add-form">
+    <input type="text" id="newName" placeholder="새 할 일 이름">
+    <select id="newCategory">
+      <option value="daily">매일 하는 것</option>
+      <option value="kitchen">주방</option>
+      <option value="bathroom">욕실</option>
+      <option value="living">거실·현관·베란다</option>
+      <option value="bedroom">침실</option>
+      <option value="laundry">세탁실·가전</option>
+      <option value="pet">반려견 케어</option>
+    </select>
+    <input type="number" id="newDays" placeholder="주기(일), 매일이면 비워둬도 됨" min="1">
+    <button onclick="addTask()">+ 추가</button>
+    <button onclick="restoreAllDefaults()" style="background:var(--warn);color:#fff;border:none;border-radius:8px;padding:9px 14px;font-size:12px;font-weight:600;cursor:pointer;">기본 항목 복구</button>
+  </div>
+
+  <div class="footnote">체크하면 자동 저장돼요 · 주기는 카드 안 숫자를 눌러 바로 수정할 수 있어요<br>※ 동기화 코드를 아는 사람은 누구나 데이터를 보고 바꿀 수 있으니 코드는 둘이서만 공유하세요</div>
+</div>
+
+<script>
+const STORAGE_KEY = 'chores-tasks-v2';
+
+const CATS = [
+  {key:'kitchen',  title:'🍳 주방'},
+  {key:'bathroom', title:'🚿 욕실'},
+  {key:'living',   title:'🛋️ 거실·현관·베란다'},
+  {key:'bedroom',  title:'🛏️ 침실'},
+  {key:'laundry',  title:'🌀 세탁실·가전'},
+  {key:'pet',      title:'🐶 반려견 케어'},
+];
+
+const DEFAULT_TASKS = [
+  {id:'dishes',      name:'설거지/식기세척기', category:'daily', days:1, icon:'🍽️', lastDone:null},
+  {id:'trash',       name:'쓰레기통 비우기',   category:'daily', days:1, icon:'🗑️', lastDone:null},
+  {id:'recycle',     name:'재활용',             category:'daily', days:1, icon:'♻️', lastDone:null},
+  {id:'clothes',     name:'옷 빨래',            category:'daily', days:1, icon:'👕', lastDone:null},
+  {id:'dog-teeth',   name:'강아지 이빨 관리',   category:'daily', days:1, icon:'🦷', lastDone:null},
+  {id:'dog-bowl',    name:'사료/물그릇 세척',   category:'daily', days:1, icon:'🥣', lastDone:null},
+
+  {id:'microwave',   name:'광파오븐 청소',      category:'kitchen', days:14, icon:'🔲', lastDone:null},
+  {id:'airfryer',    name:'에어프라이어 청소',  category:'kitchen', days:14, icon:'🍟', lastDone:null},
+  {id:'induction',   name:'인덕션 청소',        category:'kitchen', days:30, icon:'🔥', lastDone:null},
+
+  {id:'bath-a',      name:'화장실 A 청소',      category:'bathroom', days:14, icon:'🚽', lastDone:null},
+  {id:'bath-b',      name:'화장실 B 청소',      category:'bathroom', days:14, icon:'🚽', lastDone:null},
+
+  {id:'entrance',    name:'현관 바닥 청소',     category:'living', days:7,  icon:'🚪', lastDone:null},
+  {id:'sofa',        name:'소파 먼지털이',      category:'living', days:14, icon:'🛋️', lastDone:null},
+  {id:'shoe-cab',    name:'신발장 정리',        category:'living', days:30, icon:'👞', lastDone:null},
+  {id:'balcony',     name:'베란다/테라스 정리', category:'living', days:30, icon:'🪟', lastDone:null},
+  {id:'window',      name:'창문/방충망 청소',   category:'living', days:90, icon:'🪟', lastDone:null},
+
+  {id:'mattress',    name:'매트리스 진공청소/토핑', category:'bedroom', days:30, icon:'🛏️', lastDone:null},
+  {id:'bedding',     name:'이불/베개 커버 세탁', category:'bedroom', days:14, icon:'🧺', lastDone:null},
+  {id:'curtain',     name:'커튼 세탁',          category:'bedroom', days:90, icon:'🪢', lastDone:null},
+  {id:'closet',      name:'이불장/드레스룸 정리', category:'bedroom', days:30, icon:'🚪', lastDone:null},
+
+  {id:'towel',       name:'수건 빨래+건조기',   category:'laundry', days:7,  icon:'🧻', lastDone:null},
+  {id:'washer-tub',  name:'세탁기 통세척',      category:'laundry', days:30, icon:'🌀', lastDone:null},
+  {id:'dryer-cond',  name:'건조기 콘덴서/필터', category:'laundry', days:14, icon:'🔥', lastDone:null},
+  {id:'vacuum',      name:'청소기 돌리기',      category:'laundry', days:30, icon:'🧹', lastDone:null},
+  {id:'robot',       name:'로봇청소기 먼지통/브러시', category:'laundry', days:30, icon:'🤖', lastDone:null},
+  {id:'air-purifier',name:'공기청정기 필터',    category:'laundry', days:30, icon:'🌬️', lastDone:null},
+  {id:'fridge',      name:'냉장고 청소',        category:'laundry', days:90, icon:'🧊', lastDone:null},
+  {id:'range-hood',  name:'레인지후드 필터',    category:'laundry', days:60, icon:'💨', lastDone:null},
+
+  {id:'dog-groom',   name:'위생미용',           category:'pet', days:21, icon:'✂️', lastDone:null},
+  {id:'dog-walk-gear',name:'산책용품(하니스 등) 세탁', category:'pet', days:14, icon:'🦮', lastDone:null},
+  {id:'dog-full-groom',name:'전체미용',         category:'pet', days:84, icon:'🐩', lastDone:null},
+];
+
+let tasks = [];
+
+function todayStr(){ return new Date().toISOString().slice(0,10); }
+function daysBetween(a,b){
+  const d1=new Date(a+'T00:00:00'), d2=new Date(b+'T00:00:00');
+  return Math.round((d2-d1)/86400000);
+}
+
+function computeState(task){
+  const today = todayStr();
+  if(!task.lastDone) return {daysLeft:-9999, status:'never', nextDue:null};
+  const nextDue = new Date(task.lastDone+'T00:00:00');
+  nextDue.setDate(nextDue.getDate()+Number(task.days));
+  const nextDueStr = nextDue.toISOString().slice(0,10);
+  const daysLeft = daysBetween(today, nextDueStr);
+  let status='ok';
+  if(daysLeft<0) status='danger';
+  else if(daysLeft===0) status='today';
+  else if(daysLeft<=2) status='warn';
+  return {daysLeft, status, nextDue:nextDueStr};
+}
+
+function ddayLabel(state){
+  if(state.status==='never') return '기록 없음';
+  if(state.status==='danger') return `${Math.abs(state.daysLeft)}일 지남`;
+  if(state.status==='today') return 'D-DAY';
+  return `D-${state.daysLeft}`;
+}
+
+function dailyState(task){
+  const today = todayStr();
+  if(!task.lastDone) return {gap:null, status:'never'};
+  const gap = daysBetween(task.lastDone, today);
+  let status='ok';
+  if(gap>=4) status='danger';
+  else if(gap>=2) status='warn';
+  return {gap, status};
+}
+
+function showToast(msg, isError){
+  let t = document.getElementById('toast');
+  if(!t){
+    t = document.createElement('div');
+    t.id = 'toast';
+    t.style.cssText = 'position:fixed;bottom:20px;left:50%;transform:translateX(-50%);padding:10px 18px;border-radius:999px;font-size:12.5px;font-weight:600;z-index:999;box-shadow:0 4px 14px rgba(0,0,0,0.15);transition:opacity .3s;';
+    document.body.appendChild(t);
+  }
+  t.textContent = msg;
+  t.style.background = isError ? 'var(--danger)' : 'var(--ink)';
+  t.style.color = '#fff';
+  t.style.opacity = '1';
+  clearTimeout(t._hideTimer);
+  t._hideTimer = setTimeout(()=>{ t.style.opacity='0'; }, isError ? 3500 : 1400);
+}
+
+// ===== 공유 동기화 레이어 (구글 시트 + Apps Script 백엔드) =====
+// 구글 시트에 배포한 Apps Script 웹앱 URL을 통해 tasks를 읽고 씁니다.
+// 두 분이 같은 URL을 쓰면 같은 시트를 보게 되므로 자동으로 동기화돼요.
+// 주의: 이 URL을 아는 사람은 누구나 읽고 쓸 수 있어요. URL은 둘이서만 공유하세요.
+// 또한 두 사람이 "동시에" 저장하면 나중에 저장한 쪽이 이깁니다(충돌 감지 없음).
+const DEFAULT_SYNC_URI = 'https://script.google.com/macros/s/AKfycbyRx76MBXVsEa1XITSG_jKUHSCOH4qpYhO17y5_jkX5EeE7u4qRXMtvw_6NdVt1H6FZ/exec';
+const SYNC_URI_KEY = 'chores-sync-uri';
+const CACHE_KEY = 'chores-tasks-cache';
+
+function getSyncUri(){ return localStorage.getItem(SYNC_URI_KEY) || DEFAULT_SYNC_URI; }
+function setSyncUri(uri){ localStorage.setItem(SYNC_URI_KEY, uri); }
+function clearSyncUri(){ localStorage.removeItem(SYNC_URI_KEY); }
+function isCustomUri(){ return !!localStorage.getItem(SYNC_URI_KEY); }
+
+async function fetchRemote(uri){
+  const res = await fetch(uri, {method:'GET'});
+  if(!res.ok) throw new Error('fetch failed');
+  return await res.json();
+}
+// Content-Type을 명시적으로 지정하면 브라우저가 프리플라이트(OPTIONS)를 먼저 보내는데,
+// Apps Script는 이를 처리하지 않아 실패해요. 그래서 헤더 없이(단순 요청으로) 보냅니다.
+async function pushRemote(uri){
+  const res = await fetch(uri, {
+    method:'POST',
+    body: JSON.stringify({tasks})
+  });
+  if(!res.ok) throw new Error('update failed');
+}
+
+async function loadTasks(){
+  const uri = getSyncUri();
+  try{
+    const data = await fetchRemote(uri);
+    if(data && data.tasks && data.tasks.length){
+      tasks = data.tasks;
+    }else{
+      // 시트가 비어있음 — 기본값으로 시작해서 올려보내기
+      tasks = DEFAULT_TASKS.map(t=>({...t}));
+      await pushRemote(uri);
+    }
+    localStorage.setItem(CACHE_KEY, JSON.stringify(tasks));
+    return;
+  }catch(e){
+    const cached = localStorage.getItem(CACHE_KEY);
+    tasks = cached ? JSON.parse(cached) : DEFAULT_TASKS.map(t=>({...t}));
+    showToast('동기화 시트에 연결하지 못했어요 — 마지막 저장본을 보여드려요', true);
+  }
+}
+
+// 실수로 지운 항목을 한 번에 되살리는 복구용 함수
+async function restoreTasks(items){
+  let changed = false;
+  items.forEach(item=>{
+    if(!tasks.find(t=>t.id===item.id)){
+      tasks.push({...item});
+      changed = true;
+    }
+  });
+  if(changed){
+    await saveTasks();
+    render();
+    showToast(`${items.length}개 항목을 복구했어요`, false);
+  }else{
+    showToast('이미 다 있는 항목이에요', false);
+  }
+}
+function restoreAllDefaults(){
+  restoreTasks(DEFAULT_TASKS);
+}
+
+async function saveTasks(){
+  localStorage.setItem(CACHE_KEY, JSON.stringify(tasks));
+  const uri = getSyncUri();
+  try{
+    await pushRemote(uri);
+  }catch(e){
+    console.error('저장 실패', e);
+    showToast('동기화 저장 실패 — 인터넷 상태 확인 후 다시 시도해주세요', true);
+  }
+}
+
+async function refreshFromRemote(){
+  const uri = getSyncUri();
+  try{
+    const data = await fetchRemote(uri);
+    if(data && data.tasks){
+      tasks = data.tasks;
+      localStorage.setItem(CACHE_KEY, JSON.stringify(tasks));
+      render();
+    }
+  }catch(e){
+    // 조용히 무시 — 다음 기회에 다시 시도
+  }
+}
+
+function joinSync(){
+  const input = document.getElementById('syncCodeInput');
+  const uri = input.value.trim();
+  if(!uri){ input.focus(); return; }
+  setSyncUri(uri);
+  showToast('연결 주소를 바꿨어요, 새로고침할게요', false);
+  renderSyncBanner();
+  loadTasks().then(render);
+}
+
+function disconnectSync(){
+  clearSyncUri();
+  showToast('기본 동기화 주소로 되돌렸어요', false);
+  renderSyncBanner();
+  loadTasks().then(render);
+}
+
+function copySyncCode(){
+  const uri = getSyncUri();
+  navigator.clipboard?.writeText(uri).then(()=>showToast('주소를 복사했어요', false));
+}
+
+function renderSyncBanner(){
+  const el = document.getElementById('syncBanner');
+  el.innerHTML = `
+    🔗 <b>구글 시트로 동기화 중</b> — 같은 주소를 쓰는 다른 폰과 데이터가 공유돼요<br>
+    <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;align-items:center;">
+      <button class="btn btn-done" onclick="copySyncCode()">주소 복사</button>
+      <button class="btn btn-done" onclick="refreshFromRemote()">지금 새로고침</button>
+      ${isCustomUri() ? '<button class="btn btn-icon" onclick="disconnectSync()">기본 주소로 되돌리기</button>' : ''}
+    </div>
+    <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;align-items:center;">
+      <input id="syncCodeInput" type="text" placeholder="다른 주소로 바꾸려면 여기에 붙여넣기" style="flex:1;min-width:200px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;font-size:11px;">
+      <button class="btn btn-icon" onclick="joinSync()" style="color:var(--accent);">주소 바꾸기</button>
+    </div>
+  `;
+}
+
+document.addEventListener('visibilitychange', ()=>{
+  if(document.visibilityState === 'visible') refreshFromRemote();
+});
+
+// 자정을 넘기면 켜놓은 탭에서도 자동으로 D-day/완료여부가 다시 계산되도록,
+// 1분마다 날짜가 바뀌었는지 확인합니다.
+let lastKnownDate = todayStr();
+setInterval(()=>{
+  const nowDate = todayStr();
+  if(nowDate !== lastKnownDate){
+    lastKnownDate = nowDate;
+    refreshFromRemote(); // 최신 데이터도 같이 받아오면서 다시 계산
+    render();
+  }
+}, 60 * 1000);
+
+function markDone(id){
+  const t = tasks.find(x=>x.id===id);
+  if(t){ t.prevLastDone = t.lastDone || null; t.lastDone = todayStr(); saveTasks(); render(); }
+}
+function undoDone(id){
+  const t = tasks.find(x=>x.id===id);
+  if(t){ t.lastDone = t.prevLastDone || null; t.prevLastDone = undefined; saveTasks(); render(); }
+}
+function setLastDone(id, val){
+  const t = tasks.find(x=>x.id===id);
+  if(!t) return;
+  t.prevLastDone = t.lastDone || null;
+  t.lastDone = val || null;
+  saveTasks(); render();
+}
+function updateDays(id, val){
+  const t = tasks.find(x=>x.id===id);
+  const n = parseInt(val,10);
+  if(t && n>0){ t.days=n; saveTasks(); render(); }
+}
+function deleteTask(id){
+  const t = tasks.find(x=>x.id===id);
+  const name = t ? t.name : '이 항목';
+  if(!confirm(`"${name}"을(를) 삭제할까요? 되돌릴 수 없어요.`)) return;
+  tasks = tasks.filter(x=>x.id!==id);
+  saveTasks(); render();
+}
+
+function addTask(){
+  const nameEl=document.getElementById('newName');
+  const catEl=document.getElementById('newCategory');
+  const daysEl=document.getElementById('newDays');
+  const name=nameEl.value.trim();
+  const cat=catEl.value;
+  const days = cat==='daily' ? 1 : (parseInt(daysEl.value,10)||7);
+  if(!name){ nameEl.focus(); return; }
+  const icon = cat==='pet' ? '🐾' : cat==='kitchen' ? '🍳' : cat==='bathroom' ? '🚿' : cat==='bedroom' ? '🛏️' : cat==='living' ? '🏠' : cat==='laundry' ? '🔧' : '✅';
+  tasks.push({id:'custom-'+Date.now(), name, category:cat, days, icon, lastDone:null});
+  nameEl.value=''; daysEl.value='';
+  saveTasks(); render();
+}
+
+function dailyCardHtml(task){
+  const st = dailyState(task);
+  const cls = st.status==='never' ? '' : st.status;
+  const label = st.status==='never' ? '아직 안 함'
+    : st.gap===0 ? '오늘 완료 ✓'
+    : st.gap===1 ? '어제 완료'
+    : `${st.gap}일째 안함`;
+  const doneToday = task.lastDone === todayStr();
+  return `
+    <div class="daily-card ${cls} ${doneToday?'done-today-badge':''}">
+      <button class="corner-delete" title="삭제" onclick="deleteTask('${task.id}')">✕</button>
+      <span class="ic">${task.icon}</span>
+      <span class="nm">${task.name}</span>
+      <span class="st">${label}</span>
+      <div style="display:flex;gap:4px;justify-content:center;margin-top:6px;flex-wrap:wrap;">
+        <button class="btn btn-done" style="font-size:10.5px;padding:4px 8px;" onclick="markDone('${task.id}')">완료</button>
+        ${doneToday ? `<button class="btn btn-icon" style="font-size:10.5px;" onclick="undoDone('${task.id}')">취소</button>` : ''}
+      </div>
+      <input type="date" value="${task.lastDone||''}" onchange="setLastDone('${task.id}', this.value)"
+        style="margin-top:6px;width:100%;font-size:10px;padding:3px 4px;border:1px solid var(--line);border-radius:6px;">
+    </div>
+  `;
+}
+
+function cardHtml(task){
+  const state = computeState(task);
+  const stateClass = state.status==='danger'?'danger':state.status==='today'?'today':state.status==='warn'?'warn':'';
+  const label = ddayLabel(state);
+  const ringColor = state.status==='danger'?'var(--danger)':state.status==='warn'?'var(--warn)':state.status==='today'?'var(--accent)':'var(--line)';
+  const doneToday = task.lastDone === todayStr();
+  return `
+    <div class="card ${stateClass} ${doneToday?'done-today':''}">
+      <button class="corner-delete" title="삭제" onclick="deleteTask('${task.id}')">✕</button>
+      <div class="ring" style="color:${ringColor}">
+        <div class="stitch"></div>
+        <div class="fill">${task.icon||'🧽'}</div>
+      </div>
+      <div class="card-body">
+        <p class="card-name">${doneToday?'<span style="color:var(--accent);">✓ </span>':''}${task.name}</p>
+        <p class="card-meta">${task.days}일마다 · ${task.lastDone ? '최근 '+task.lastDone : '기록 없음'}</p>
+        <div class="dday">${label}</div>
+        <div class="card-actions">
+          <button class="btn btn-done" onclick="markDone('${task.id}')">오늘 완료</button>
+          ${doneToday ? `<button class="btn btn-icon" onclick="undoDone('${task.id}')">취소</button>` : ''}
+        </div>
+        <div class="edit-row">
+          <span>주기</span>
+          <input type="number" min="1" value="${task.days}" onchange="updateDays('${task.id}', this.value)">
+          <span>일</span>
+        </div>
+        <div class="edit-row">
+          <input type="date" value="${task.lastDone||''}" onchange="setLastDone('${task.id}', this.value)" style="width:auto;flex:1;">
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderTodaySummary(){
+  const el = document.getElementById('todaySummary');
+  const today = todayStr();
+  const doneToday = tasks.filter(t=>t.lastDone===today);
+  if(doneToday.length===0){
+    el.innerHTML = `<div class="today-summary-empty">오늘 완료한 집안일이 아직 없어요.</div>`;
+  }else{
+    el.innerHTML = `
+      <div class="today-summary">
+        <div class="today-summary-title">✅ 오늘 완료 ${doneToday.length}개</div>
+        <ol class="today-summary-list">
+          ${doneToday.map(t=>`<li>${t.icon||''} ${t.name}</li>`).join('')}
+        </ol>
+      </div>`;
+  }
+}
+
+function render(){
+  document.getElementById('todayPill').textContent = '오늘 ' + todayStr();
+  renderTodaySummary();
+
+  const dailyTasks = tasks.filter(t=>t.category==='daily');
+  document.getElementById('dailyGrid').innerHTML = dailyTasks.map(dailyCardHtml).join('');
+
+  const others = tasks.filter(t=>t.category!=='daily');
+  const withState = others.map(t=>({task:t, state:computeState(t)}));
+
+  const overdue = withState.filter(x=>x.state.status==='danger'||x.state.status==='today')
+                            .sort((a,b)=>a.state.daysLeft-b.state.daysLeft);
+  document.getElementById('urgentList').innerHTML = overdue.length===0
+    ? `<div class="urgent-empty">👍 밀린 집안일이 없어요.</div>`
+    : `<div class="grid">${overdue.map(x=>cardHtml(x.task)).join('')}</div>`;
+
+  document.getElementById('sections').innerHTML = CATS.map(c=>{
+    const items = withState.filter(x=>x.task.category===c.key)
+                            .sort((a,b)=>a.state.daysLeft-b.state.daysLeft);
+    if(items.length===0) return '';
+    return `
+      <div class="section">
+        <div class="section-head"><h2>${c.title}</h2><span class="count">${items.length}개</span></div>
+        <div class="grid">${items.map(x=>cardHtml(x.task)).join('')}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+(async function init(){ renderSyncBanner(); await loadTasks(); render(); })();
+</script>
+</body>
+</html>
