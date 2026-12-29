@@ -62,4 +62,4 @@
 
 ## 직접 호스팅하기
 
-`template/index.html` 파일 하나면 돼요. 내 GitHub Pages 등에 올리고 `Code.gs`의 `APP_URL`을 내 주소로 바꾸세요. 최상위 `index.html`은 만든 사람 집에서 쓰는 파일이니 복사하지 마세요.
+`template/index.html` 파일 하나면 돼요. 내 GitHub Pages 등에 올리고 `Code.gs`의 `APP_URL`을 내 주소로 바꾸세요.
